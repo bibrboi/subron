@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -134,6 +135,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--verbose",
         action="store_true",
         help="Enable verbose [INFO] logging",
+    )
+    parser.add_argument(
+        "--pdcp-api-key",
+        metavar="KEY",
+        default=None,
+        help=(
+            "ProjectDiscovery Cloud Platform (PDCP) API key, required for httpx's "
+            "-asn flag to actually resolve ASN data. Falls back to the PDCP_API_KEY "
+            "environment variable if not given. Get a free key at "
+            "https://cloud.projectdiscovery.io/?ref=api_key"
+        ),
     )
     return parser.parse_args(argv)
 
@@ -317,10 +329,18 @@ def save_subdomains(
 # Stage 2: HTTPX
 # --------------------------------------------------------------------------
 
-def run_httpx(subdomains_file: Path, threads: int, log: Logger) -> list[dict[str, Any]]:
-    """Run httpx against the subdomain list file and return parsed JSONL records."""
+def run_httpx(
+    subdomains_file: Path, threads: int, log: Logger, pdcp_api_key: str | None = None
+) -> list[dict[str, Any]]:
+    """Run httpx against the subdomain list file and return parsed JSONL records.
+
+    `pdcp_api_key`, if provided, is passed to the httpx subprocess via the
+    PDCP_API_KEY environment variable. This is required for the `-asn` flag
+    to actually resolve ASN data, since ProjectDiscovery moved ASN lookups
+    behind an authenticated API (asnmap) on their Cloud Platform (PDCP).
+    Without it, `-asn` silently returns nothing rather than erroring.
+    """
     jsonl_fd, jsonl_name = tempfile.mkstemp(prefix="recon_httpx_", suffix=".jsonl")
-    import os
     os.close(jsonl_fd)
     jsonl_path = Path(jsonl_name)
 
@@ -348,6 +368,10 @@ def run_httpx(subdomains_file: Path, threads: int, log: Logger) -> list[dict[str
     ]
     log.info(f"Running: {' '.join(cmd)}")
 
+    env = os.environ.copy()
+    if pdcp_api_key:
+        env["PDCP_API_KEY"] = pdcp_api_key
+
     try:
         proc = subprocess.run(
             cmd,
@@ -355,6 +379,7 @@ def run_httpx(subdomains_file: Path, threads: int, log: Logger) -> list[dict[str
             text=True,
             timeout=HTTPX_TIMEOUT_SECONDS,
             check=False,
+            env=env,
         )
     except FileNotFoundError:
         log.error("httpx executable disappeared from PATH during execution.")
@@ -489,6 +514,18 @@ def main(argv: list[str] | None = None) -> int:
 
     check_dependencies(log)
 
+    pdcp_api_key = args.pdcp_api_key or os.environ.get("PDCP_API_KEY")
+    if pdcp_api_key:
+        log.info("PDCP API key found; httpx ASN lookups will be authenticated.")
+    else:
+        log.warn(
+            "No PDCP API key found (--pdcp-api-key or PDCP_API_KEY env var). "
+            "The 'asn' field in results will likely be empty, since httpx's "
+            "-asn flag requires an authenticated ProjectDiscovery Cloud "
+            "Platform key. Get a free one at "
+            "https://cloud.projectdiscovery.io/?ref=api_key"
+        )
+
     results_dir = Path("results")
     if args.output:
         output_path = Path(args.output)
@@ -519,7 +556,7 @@ def main(argv: list[str] | None = None) -> int:
 
         print("\n[2/2] Running HTTPX...")
         print("[+] Probing discovered subdomains...\n")
-        httpx_results = run_httpx(subdomains_path, args.threads, log)
+        httpx_results = run_httpx(subdomains_path, args.threads, log, pdcp_api_key)
         log.ok(f"HTTP services found: {len(httpx_results)}")
 
         report = build_report(domain, subdomains, httpx_results)
