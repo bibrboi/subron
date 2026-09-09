@@ -127,7 +127,7 @@
   .toolbar input { min-width:280px; flex:1; }
 
   .table-wrap { overflow:auto; max-height:650px; }
-  table { width:100%; border-collapse:collapse; min-width:980px; }
+  table { width:100%; border-collapse:collapse; min-width:1080px; }
   th, td { text-align:left; padding:12px 14px; border-bottom:1px solid #1e2a43; font-size:13px; }
   th {
     position:sticky; top:0; background:#10182b; color:#aeb9d0;
@@ -260,7 +260,7 @@
       </div>
 
       <div class="toolbar">
-        <input id="search" type="search" placeholder="Search subdomain, IP, title, technology...">
+        <input id="search" type="search" placeholder="Search subdomain, ASN, IP, title, technology...">
         <select id="statusFilter">
           <option value="all">All statuses</option>
           <option value="2xx">2xx</option>
@@ -276,6 +276,7 @@
           <thead>
             <tr>
               <th>Subdomain</th>
+              <th>ASN</th>
               <th>Status</th>
               <th>IP</th>
               <th>Title</th>
@@ -411,6 +412,10 @@ function normalizeResults(data) {
         "status_code", "status-code", "status", "code"
       ]),
       ip: first(r, ["ip", "a", "address", "host_ip"], ""),
+      asn: first(r, [
+        "asn", "ASN", "as_number", "as-number", "autonomous_system_number",
+        "autonomous-system-number", "autonomous_system", "autonomous-system"
+      ], ""),
       title: first(r, ["title", "web_title", "web-title"], ""),
       server: first(r, ["server", "webserver", "web-server"], ""),
       technologies,
@@ -508,7 +513,7 @@ function renderTable() {
 
   const filtered = normalizedResults.filter(r => {
     const haystack = [
-      r.subdomain, r.ip, r.title, r.server, r.url,
+      r.subdomain, r.asn, r.ip, r.title, r.server, r.url,
       ...r.technologies
     ].join(" ").toLowerCase();
 
@@ -534,6 +539,7 @@ function renderTable() {
         return `
           <tr>
             <td><strong>${escapeHtml(r.subdomain || "—")}</strong></td>
+            <td>${escapeHtml(displayValue(r.asn))}</td>
             <td><span class="status ${statusClass(r.status)}">${escapeHtml(String(status))}</span></td>
             <td>${escapeHtml(displayValue(r.ip))}</td>
             <td>${escapeHtml(displayValue(r.title))}</td>
@@ -544,7 +550,7 @@ function renderTable() {
           </tr>
         `;
       }).join("")
-    : `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px">No matching results.</td></tr>`;
+    : `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:30px">No matching results.</td></tr>`;
 }
 
 function renderRawDetails(data) {
