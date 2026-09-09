@@ -18,6 +18,7 @@ Requires: subfinder and httpx (ProjectDiscovery), reachable on $PATH.
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import os
 import re
@@ -468,12 +469,45 @@ def parse_httpx_results(jsonl_path: Path, log: Logger) -> list[dict[str, Any]]:
     return results
 
 
+def _is_ip_address(value: Any) -> bool:
+    """Return True if `value` is a valid IPv4/IPv6 address string."""
+    if not isinstance(value, str):
+        return False
+    try:
+        ipaddress.ip_address(value)
+        return True
+    except ValueError:
+        return False
+
+
+def _extract_ip(record: dict[str, Any]) -> str | None:
+    """Pull the resolved IP address out of an httpx record.
+
+    httpx has no field literally called "ip" despite the -ip CLI flag name.
+    The resolved address(es) live in "a" (the A/AAAA record list). "host"
+    is unreliable across httpx versions - depending on version it's held
+    either the original hostname or the resolved IP, so it's only trusted
+    here as a last-resort fallback, and only if it actually looks like an
+    IP address (never a domain name).
+    """
+    a_records = record.get("a")
+    if isinstance(a_records, list) and a_records:
+        return a_records[0]
+
+    host = record.get("host")
+    if _is_ip_address(host):
+        return host
+
+    return None
+
+
 def _normalize_httpx_record(record: dict[str, Any]) -> dict[str, Any]:
     """Map raw httpx JSON fields onto a stable, normalized schema."""
     return {
         "subdomain": record.get("input") or record.get("host"),
         "url": record.get("url"),
-        "ip": record.get("host") if record.get("ip") is None else record.get("ip"),
+        "ip": _extract_ip(record),
+        "all_ips": record.get("a") or [],
         "status_code": record.get("status_code"),
         "title": record.get("title"),
         "server": record.get("webserver"),
