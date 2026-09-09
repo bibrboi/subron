@@ -1,4 +1,11 @@
 # welcome to subron
+  ```
+    _____ __  ______  ____  ____  _   __
+   / ___// / / / __ )/ __ \/ __ \/ | / /
+   \__ \/ / / / __  / /_/ / / / /  |/ /
+  ___/ / /_/ / /_/ / _, _/ /_/ / /|  /
+ /____/\____/_____/_/ |_|\____/_/ |_/
+```
 a side project integrating subfinder and httpx capabalities into one ez tool
 ## how to install
 just make sure u have git in your terminal and run this:
