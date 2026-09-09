@@ -58,6 +58,46 @@ EXIT_NO_SUBDOMAINS = 4
 EXIT_TOOL_FAILURE = 5
 EXIT_INTERRUPTED = 130
 
+SYSTEM_NAME = "subron"
+
+# ANSI color codes. Disabled automatically when stdout isn't a real terminal
+# (e.g. piped to a file) or when NO_COLOR is set, so output stays clean in logs.
+_USE_COLOR = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+
+
+def _c(code: str, text: str) -> str:
+    return f"\033[{code}m{text}\033[0m" if _USE_COLOR else text
+
+
+class Ansi:
+    CYAN = "36"
+    BOLD_CYAN = "1;36"
+    GREEN = "32"
+    YELLOW = "33"
+    RED = "31"
+    BOLD = "1"
+    DIM = "2"
+
+
+# ASCII wordmark for "subron", shown once at startup.
+ASCII_LOGO = r"""
+    _____ __  ______  ____  ____  _   __
+   / ___// / / / __ )/ __ \/ __ \/ | / /
+   \__ \/ / / / __  / /_/ / / / /  |/ /
+  ___/ / /_/ / /_/ / _, _/ /_/ / /|  /
+ /____/\____/_____/_/ |_|\____/_/ |_/
+"""
+
+TAGLINE = "automated subdomain recon — subfinder + httpx"
+
+
+def print_logo() -> None:
+    """Print the subron startup banner."""
+    print(_c(Ansi.BOLD_CYAN, ASCII_LOGO))
+    width = 40
+    print(_c(Ansi.DIM, TAGLINE.center(width)))
+    print()
+
 
 # --------------------------------------------------------------------------
 # Logging helpers
@@ -71,20 +111,20 @@ class Logger:
 
     def info(self, msg: str) -> None:
         if self.verbose:
-            print(f"[INFO] {msg}")
+            print(_c(Ansi.DIM, f"[INFO] {msg}"))
 
     def ok(self, msg: str) -> None:
-        print(f"[+] {msg}")
+        print(f"{_c(Ansi.GREEN, '[+]')} {msg}")
 
     def warn(self, msg: str) -> None:
-        print(f"[!] {msg}")
+        print(f"{_c(Ansi.YELLOW, '[!]')} {msg}")
 
     def error(self, msg: str) -> None:
-        print(f"[ERROR] {msg}", file=sys.stderr)
+        print(f"{_c(Ansi.RED, '[ERROR]')} {msg}", file=sys.stderr)
 
     def banner(self, text: str) -> None:
         line = "=" * 40
-        print(f"\n{line}\n{text.center(40)}\n{line}\n")
+        print(_c(Ansi.CYAN, f"\n{line}\n{text.center(40)}\n{line}\n"))
 
 
 # --------------------------------------------------------------------------
@@ -94,8 +134,8 @@ class Logger:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse and return command-line arguments."""
     parser = argparse.ArgumentParser(
-        prog="recon.py",
-        description="Automated subdomain reconnaissance using Subfinder and HTTPX.",
+        prog=SYSTEM_NAME,
+        description="subron — automated subdomain reconnaissance using Subfinder and HTTPX.",
     )
     parser.add_argument("domain", help="Target domain (e.g. example.com)")
     parser.add_argument(
@@ -502,7 +542,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     log = Logger(verbose=args.verbose)
 
-    log.banner("PYTHON SUBDOMAIN RECON TOOL")
+    print_logo()
+    log.banner("SUBDOMAIN RECON")
 
     try:
         domain = validate_domain(args.domain)
