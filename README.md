@@ -26,4 +26,4 @@ python recon.py example.com --pdcp-api-key YOUR_API_KEY
 5. after completed, the output will be in json
 6. use report.html to view the json file beautifully
 
-### enjoy recon :)
+### enjoy this way of recon :)
